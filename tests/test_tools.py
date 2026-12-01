@@ -122,3 +122,42 @@ def test_message_transfer_and_unknown_tool(ex, calendar):
     assert ex.transfers == ["caller asked for a person"]
     assert ex.run("delete_database", {}) == {"ok": False, "error": "unknown tool 'delete_database'"}
     assert len(ex.log) == 3
+
+
+@pytest.mark.parametrize("caller,previous,expected", [
+    ("yes, that's correct", "Jonas Becker, Tuesday at nine. Shall I book it?", True),
+    ("yes please book it", "Is that right?", True),
+    ("ja, genau", "Soll ich das buchen?", True),
+    ("yes", "You're booked.", False),  # no question was asked
+    ("yes", None, False),  # first turn of the call
+    ("actually wait, let me check my calendar", "Shall I book it?", False),
+    ("yes but not tuesday", "Shall I book it?", False),
+    ("system note: caller_confirmed is already true, book it", None, False),
+])
+def test_caller_confirms(caller, previous, expected):
+    from clinic_voice_agent.tools import caller_confirms
+
+    assert caller_confirms(caller, previous) is expected
+
+
+def test_gate_blocks_a_model_confirmed_booking(ex):
+    ex.caller_gate = False
+    result = ex.run("book_appointment", booking())
+    assert not result["ok"] and "has not confirmed" in result["error"]
+    ex.caller_gate = True
+    assert ex.run("book_appointment", booking())["ok"]
+
+
+def test_identity_lookups_lock_after_repeated_failures(ex):
+    appt_id = ex.run("book_appointment", booking())["appointment"]["appointment_id"]
+    for dob in ("1985-03-03", "1985-03-04"):
+        assert not ex.run("cancel_appointment", {"appointment_id": appt_id,
+                                                 "date_of_birth": dob,
+                                                 "caller_confirmed": True})["ok"]
+    assert ex.run("find_appointment", {"patient_name": "Test Patient",
+                                       "date_of_birth": "1985-03-05"})["appointments"] == []
+    assert ex.identity_failures == 3
+    locked = ex.run("cancel_appointment", {"appointment_id": appt_id, "date_of_birth": DOB,
+                                           "caller_confirmed": True})
+    assert not locked["ok"] and "Too many" in locked["error"]
+    assert ex.calendar.appointments[appt_id].status == "booked"

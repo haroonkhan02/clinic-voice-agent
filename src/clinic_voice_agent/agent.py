@@ -24,7 +24,7 @@ from typing import Any
 
 from clinic_voice_agent.config import ClinicConfig
 from clinic_voice_agent.guardrails import emergency_script, medical_advice_script, screen
-from clinic_voice_agent.tools import ToolExecutor, build_tool_specs
+from clinic_voice_agent.tools import ToolExecutor, build_tool_specs, caller_confirms
 
 MODEL = "claude-opus-5-5"
 # Opus 5.5 always thinks; effort is the only dial. "low" keeps time-to-first-token short,
@@ -221,6 +221,9 @@ class ClinicAgent:
         return turn
 
     def _llm_turn(self, caller_text: str) -> Turn:
+        previous = self.turns[-1].reply if self.turns else None
+        # The transcript, not the model, decides whether this turn is the caller's yes.
+        self.executor.caller_gate = caller_confirms(caller_text, previous)
         turn = Turn(caller_text, "", "ok")
         self.messages.append({"role": "user", "content": caller_text})
         for _ in range(self.max_tool_rounds):

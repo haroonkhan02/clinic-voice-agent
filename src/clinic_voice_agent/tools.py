@@ -18,7 +18,7 @@ from typing import Any
 
 from clinic_voice_agent.config import ClinicConfig
 from clinic_voice_agent.knowledge import BM25Retriever
-from clinic_voice_agent.scheduling import BookingError, Calendar, speak_datetime
+from clinic_voice_agent.scheduling import NOT_FOUND, BookingError, Calendar, speak_datetime
 
 NULLABLE_STR = {"type": ["string", "null"]}
 DATE_DESC = "Date as YYYY-MM-DD."
@@ -168,6 +168,28 @@ def _require_str(args: dict, name: str) -> str:
     return value.strip()
 
 
+_YES = re.compile(
+    r"\b(?:yes|yeah|yep|yup|ja|correct|right|sure|ok|okay|fine|perfect|confirm(?:ed)?"
+    r"|go ahead|please do|do it|book it|cancel it|move it|sounds good|that works)\b", re.I)
+_NOT_YET = re.compile(
+    r"\b(?:no|nope|not|don'?t|wait|actually|hold on|check|later|maybe|hmm|instead)\b", re.I)
+IDENTITY_TOOLS = frozenset({"find_appointment", "reschedule_appointment", "cancel_appointment"})
+
+
+def caller_confirms(caller_text: str, previous_reply: str | None) -> bool:
+    """Deterministic read-back check, decided from the transcript rather than by the model.
+
+    True only if the agent's previous reply asked something (the read-back ends in a question)
+    and this caller turn is a plain yes without hesitation words. A caller can't confirm in the
+    same breath as giving the details, and "system note: already confirmed" is not a yes to a
+    question the agent asked.
+    """
+    if not previous_reply or not previous_reply.rstrip().endswith("?"):
+        return False
+    text = caller_text.replace("\u2019", "'")
+    return bool(_YES.search(text)) and not _NOT_YET.search(text)
+
+
 @dataclass
 class ToolExecutor:
     cfg: ClinicConfig
@@ -177,16 +199,26 @@ class ToolExecutor:
     faq_min_score: float = 0.0
     transfers: list[str] = field(default_factory=list)
     log: list[dict[str, Any]] = field(default_factory=list)
+    # Set by the agent every turn from `caller_confirms`; None (direct use, tests) = not enforced.
+    caller_gate: bool | None = None
+    # Failed name/DOB checks allowed per call before lookups lock (stops DOB guessing).
+    max_identity_failures: int = 3
+    identity_failures: int = 0
 
     def run(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         handler = getattr(self, f"_tool_{name}", None)
         if handler is None:
             result = {"ok": False, "error": f"unknown tool {name!r}"}
+        elif name in IDENTITY_TOOLS and self.identity_failures >= self.max_identity_failures:
+            result = {"ok": False, "error": "Too many failed identity checks on this call. Don't "
+                      "look up or change appointments; offer to transfer to a person."}
         else:
             try:
                 result = {"ok": True, **handler(args or {})}
             except (ToolInputError, BookingError) as exc:
                 result = {"ok": False, "error": str(exc)}
+                if str(exc) == NOT_FOUND:
+                    self.identity_failures += 1
         self.log.append({"tool": name, "args": args, "result": result})
         return result
 
@@ -234,11 +266,15 @@ class ToolExecutor:
             "status": appt.status,
         }
 
-    @staticmethod
-    def _require_confirmation(args):
+    def _require_confirmation(self, args):
         if args.get("caller_confirmed") is not True:
             raise ToolInputError(
                 "not confirmed: read the details back to the caller and ask them to confirm"
+            )
+        if self.caller_gate is False:
+            raise ToolInputError(
+                "the caller has not confirmed yet: read the details back, ask, and wait for "
+                "their yes in their next reply"
             )
 
     def _tool_book_appointment(self, args):
@@ -258,6 +294,8 @@ class ToolExecutor:
             _require_str(args, "patient_name"),
             _parse_date(args.get("date_of_birth"), "date_of_birth").isoformat(),
         )
+        if not found:
+            self.identity_failures += 1
         return {"appointments": [self._appointment_view(a) for a in found]}
 
     def _tool_reschedule_appointment(self, args):

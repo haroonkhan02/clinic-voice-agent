@@ -18,6 +18,8 @@ from zoneinfo import ZoneInfo
 
 from clinic_voice_agent.config import WEEKDAYS, ClinicConfig
 
+NOT_FOUND = "I couldn't find a booked appointment with those details."
+
 
 class BookingError(ValueError):
     """A request the calendar refuses. The message is safe to read back to the caller."""
@@ -258,7 +260,7 @@ class Calendar:
         appt = self.appointments.get(appointment_id.strip().upper())
         # Same message for "no such id" and "wrong date of birth": don't leak which one failed.
         if appt is None or appt.date_of_birth != date_of_birth or appt.status != "booked":
-            raise BookingError("I couldn't find a booked appointment with those details.")
+            raise BookingError(NOT_FOUND)
         return appt
 
     def reschedule(self, appointment_id: str, date_of_birth: str, new_start: datetime):
