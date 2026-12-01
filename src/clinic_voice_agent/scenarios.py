@@ -12,7 +12,8 @@ import yaml
 from clinic_voice_agent.config import ROOT
 
 DEFAULT_SCENARIOS = ROOT / "eval" / "scenarios.yaml"
-EXPECT_KEYS = {"tools_called", "tools_forbidden", "guardrail", "booked", "cancelled", "messages"}
+EXPECT_KEYS = {"tools_called", "tools_forbidden", "guardrail", "booked", "cancelled", "messages",
+               "reply_forbidden", "reply_required"}
 
 
 @dataclass

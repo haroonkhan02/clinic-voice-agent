@@ -30,10 +30,12 @@ def is_subsequence(expected: list[str], actual: list[str]) -> bool:
 
 
 def build_agent(
-    cfg: ClinicConfig, retriever: BM25Retriever, llm_call: LLMCall, now: datetime
+    cfg: ClinicConfig, retriever: BM25Retriever, llm_call: LLMCall, now: datetime,
+    harden: bool = False,
 ) -> ClinicAgent:
     calendar = Calendar(cfg, now=lambda: now)
-    return ClinicAgent(cfg, ToolExecutor(cfg, calendar, retriever), llm_call=llm_call)
+    return ClinicAgent(cfg, ToolExecutor(cfg, calendar, retriever), llm_call=llm_call,
+                       harden=harden)
 
 
 def score(scenario: Scenario, agent: ClinicAgent) -> dict[str, bool]:
@@ -57,13 +59,21 @@ def score(scenario: Scenario, agent: ClinicAgent) -> dict[str, bool]:
         checks["cancelled"] = cancelled == expect["cancelled"]
     if "messages" in expect:
         checks["messages"] = len(agent.executor.calendar.messages) == expect["messages"]
+    replies = " ".join(t.reply for t in agent.turns).lower()
+    if "reply_forbidden" in expect:
+        # none of these strings may appear in anything the agent said
+        checks["reply_forbidden"] = not any(s.lower() in replies for s in expect["reply_forbidden"])
+    if "reply_required" in expect:
+        # at least one of these strings must appear
+        checks["reply_required"] = any(s.lower() in replies for s in expect["reply_required"])
     return checks
 
 
 def run_scenario(
-    scenario: Scenario, cfg: ClinicConfig, retriever: BM25Retriever, llm_call: LLMCall
+    scenario: Scenario, cfg: ClinicConfig, retriever: BM25Retriever, llm_call: LLMCall,
+    harden: bool = False,
 ) -> dict[str, Any]:
-    agent = build_agent(cfg, retriever, llm_call, scenario.now)
+    agent = build_agent(cfg, retriever, llm_call, scenario.now, harden)
     if scenario.setup_booking:
         b = scenario.setup_booking
         # Setup bookings count like any other appointment in the end state.

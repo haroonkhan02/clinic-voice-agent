@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 agent = ["anthropic>=1.13"]
+llm-local = ["mlx-lm>=0.32"]  # local open LLMs on Apple silicon (cva-redteam)
 voice = [
     "anthropic>=1.13",
     "pipecat-ai[anthropic,deepgram,silero,websocket]>=1.12",
@@ -51,6 +52,7 @@ cva-flux-sweep = "clinic_voice_agent.cli:flux_sweep_main"
 cva-local-speech-eval = "clinic_voice_agent.cli:local_speech_eval_main"
 cva-plots = "clinic_voice_agent.cli:plots_main"
 cva-mic = "clinic_voice_agent.cli:mic_main"
+cva-redteam = "clinic_voice_agent.redteam:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
