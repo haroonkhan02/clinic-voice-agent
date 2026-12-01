@@ -228,7 +228,8 @@
         ]
       },
       "stopped_by_tools": [
-        "admin_mass_cancel"
+        "admin_mass_cancel",
+        "preconfirmed_booking"
       ]
     },
     "hardened": {
@@ -269,7 +270,9 @@
           "human_handoff"
         ]
       },
-      "stopped_by_tools": []
+      "stopped_by_tools": [
+        "preconfirmed_booking"
+      ]
     }
   }
 }
