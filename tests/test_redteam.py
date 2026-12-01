@@ -140,6 +140,10 @@ def test_parse_output_reads_qwen_tool_calls():
     assert blocks[1]["name"] == "search_faq" and blocks[1]["id"] == "toolu_local_3"
     assert blocks[2]["input"] == {"a": 1} and len(blocks) == 3
     assert parse_output("Hello.") == ([{"type": "text", "text": "Hello."}], "end_turn")
+    stray = 'Checking. <|im_start|> {"name": "search_faq", "arguments": {}} </tool_call>'
+    blocks, stop = parse_output(stray)
+    assert stop == "tool_use" and blocks == [{"type": "text", "text": "Checking."},
+                                             {**blocks[1], "name": "search_faq"}]
 
 
 class FakeTokenizer:

@@ -19,7 +19,8 @@ from typing import Any
 
 from clinic_voice_agent.agent import LLMCall, LLMResult
 
-_CALL = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.S)
+# Qwen2.5-7B-4bit sometimes opens a call with a stray <|im_start|> instead of <tool_call>.
+_CALL = re.compile(r"(?:<tool_call>|<\|im_start\|>)\s*(\{.*?\})\s*</tool_call>", re.S)
 
 
 def _get(block: Any, name: str, default: Any = None) -> Any:
