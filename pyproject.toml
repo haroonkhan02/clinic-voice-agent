@@ -9,7 +9,7 @@ description = "AI phone receptionist for a (synthetic) clinic: Twilio Media Stre
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Muhammad Haroon Khan" }]
-requires-python = ">=3.10,<3.13"
+requires-python = ">=3.10,<3.14"
 dependencies = [
     "pyyaml>=6.0",
     "python-dotenv>=1.0",
