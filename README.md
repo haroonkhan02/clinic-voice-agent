@@ -159,6 +159,8 @@ clinic-voice-agent/
 - **Strict tool schemas plus a validating executor.** Booking needs `caller_confirmed: true`
   *and* a caller "yes" to the read-back, judged from the transcript; changing or cancelling
   needs name and date of birth to match, and three misses lock it.
+- **Flux `eot_threshold` stays at 0.7.** 0.8 cuts early cut-offs from 5 to 3 of 108 lines but
+  adds about 0.25 s to the median reply.
 
 ## Limitations and future work
 
